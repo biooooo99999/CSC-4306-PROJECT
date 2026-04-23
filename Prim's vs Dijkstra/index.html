@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Dijkstra vs Prim — Algorithm Comparator</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #f5f0e8;
+      --surface:  #ede8df;
+      --card:     #fff;
+      --border:   #d8d0c0;
+      --ink:      #1a1612;
+      --muted:    #8a8070;
+      --dijk:     #c0392b;   /* Dijkstra red */
+      --prim:     #1a6b3c;   /* Prim green */
+      --shared:   #2563eb;   /* shared blue */
+      --accent:   #e8a020;
+      --shadow:   0 2px 12px rgba(0,0,0,0.08);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--ink);
+      color: #f5f0e8;
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: baseline;
+      gap: 1.5rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    header h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2rem;
+      letter-spacing: 2px;
+      line-height: 1;
+    }
+    header h1 .vs {
+      color: var(--accent);
+      margin: 0 0.5rem;
+    }
+    header p {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      color: #9a9080;
+      letter-spacing: 1px;
+    }
+
+    /* ── MAIN LAYOUT ── */
+    .wrapper {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 0;
+    }
+
+    /* ── LEFT PANEL ── */
+    .left-panel {
+      background: var(--surface);
+      border-right: 2px solid var(--border);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      overflow-y: auto;
+    }
+
+    .sec-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    /* Matrix editor */
+    .matrix-wrap {
+      overflow-x: auto;
+    }
+    table.matrix {
+      border-collapse: collapse;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem;
+    }
+    table.matrix th {
+      background: var(--ink);
+      color: var(--accent);
+      padding: 4px 8px;
+      text-align: center;
+      font-weight: 700;
+    }
+    table.matrix td {
+      padding: 2px 3px;
+    }
+    table.matrix input {
+      width: 40px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.76rem;
+      text-align: center;
+      border-radius: 3px;
+      transition: border-color 0.2s;
+    }
+    table.matrix input:focus { outline: none; border-color: var(--accent); }
+    table.matrix input.diagonal { background: var(--surface); color: var(--muted); }
+
+    /* Controls */
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    label.field-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    input[type="number"].sm {
+      width: 55px;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      background: var(--card);
+    }
+    input[type="number"].sm:focus { outline: none; border-color: var(--accent); }
+
+    .btn {
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 700;
+      font-size: 0.82rem;
+      transition: all 0.18s;
+    }
+    .btn-ink {
+      background: var(--ink);
+      color: #f5f0e8;
+    }
+    .btn-ink:hover { background: #2e2820; transform: translateY(-1px); }
+    .btn-outline {
+      background: transparent;
+      color: var(--ink);
+      border: 2px solid var(--border);
+    }
+    .btn-outline:hover { border-color: var(--ink); }
+    .btn-accent {
+      background: var(--accent);
+      color: var(--ink);
+    }
+    .btn-accent:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-dijk {
+      background: var(--dijk);
+      color: #fff;
+    }
+    .btn-prim {
+      background: var(--prim);
+      color: #fff;
+    }
+    .btn-dijk:hover, .btn-prim:hover { filter: brightness(1.15); }
+
+    .divider { height: 1px; background: var(--border); }
+
+    /* Algo info cards */
+    .algo-card {
+      border-radius: 6px;
+      padding: 0.75rem;
+      border-left: 4px solid;
+    }
+    .algo-card.dijk { border-color: var(--dijk); background: #fdf0ee; }
+    .algo-card.prim { border-color: var(--prim); background: #eef5f1; }
+    .algo-card .algo-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1rem;
+      letter-spacing: 1px;
+    }
+    .algo-card.dijk .algo-title { color: var(--dijk); }
+    .algo-card.prim .algo-title { color: var(--prim); }
+    .algo-card p { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+    .algo-card .badge-mono {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      margin-top: 5px;
+      color: var(--ink);
+      opacity: 0.7;
+    }
+
+    /* ── RIGHT PANEL ── */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Tabs */
+    .tab-bar {
+      display: flex;
+      border-bottom: 2px solid var(--border);
+      background: var(--surface);
+    }
+    .tab-btn {
+      padding: 0.75rem 1.5rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.18s;
+    }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active.dijk { color: var(--dijk); border-bottom-color: var(--dijk); }
+    .tab-btn.active.prim { color: var(--prim); border-bottom-color: var(--prim); }
+    .tab-btn.active.compare { color: var(--shared); border-bottom-color: var(--shared); }
+
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.5rem;
+      display: none;
+    }
+    .tab-content.active { display: block; }
+
+    /* ── Graph Canvas ── */
+    .canvas-container {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 1.5rem;
+      overflow: hidden;
+    }
+    .canvas-container svg {
+      width: 100%;
+      height: 320px;
+      display: block;
+    }
+    .canvas-label {
+      position: absolute;
+      top: 8px; left: 12px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 0.9rem;
+      letter-spacing: 2px;
+      color: var(--muted);
+    }
+
+    /* SVG styles */
+    .g-edge { stroke-width: 2; stroke: #c8c0b0; transition: stroke 0.35s, stroke-width 0.35s, opacity 0.35s; }
+    .g-edge.dijk-edge   { stroke: var(--dijk); stroke-width: 3.5; filter: drop-shadow(0 0 4px rgba(192,57,43,0.5)); }
+    .g-edge.prim-edge   { stroke: var(--prim); stroke-width: 3.5; filter: drop-shadow(0 0 4px rgba(26,107,60,0.5)); }
+    .g-edge.shared-edge { stroke: var(--shared); stroke-width: 3.5; filter: drop-shadow(0 0 4px rgba(37,99,235,0.5)); }
+    .g-edge.faded       { opacity: 0.2; }
+    .g-node { transition: fill 0.3s, stroke 0.3s; }
+    .g-node.dijk-node { fill: #fde8e6; stroke: var(--dijk); stroke-width: 2.5; }
+    .g-node.prim-node  { fill: #e6f4ec; stroke: var(--prim); stroke-width: 2.5; }
+    .g-weight { font-family: 'IBM Plex Mono', monospace; font-size: 11px; fill: var(--muted); pointer-events: none; }
+    .g-weight.active { fill: var(--ink); font-weight: 700; }
+    .g-node-label { font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 13px; fill: var(--ink); pointer-events: none; }
+    .g-dist-label { font-family: 'IBM Plex Mono', monospace; font-size: 10px; fill: var(--dijk); font-weight: 600; pointer-events: none; }
+
+    /* ── Result tables ── */
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .result-card h3 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem;
+      letter-spacing: 1px;
+      margin-bottom: 0.75rem;
+    }
+    .result-card.dijk h3 { color: var(--dijk); }
+    .result-card.prim h3 { color: var(--prim); }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+    table.data-table th {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 5px 8px;
+      background: var(--surface);
+      text-align: left;
+      color: var(--muted);
+    }
+    table.data-table td {
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    table.data-table tr:last-child td { border-bottom: none; }
+    .tag-path {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .tag-path .arrow { color: var(--dijk); }
+
+    /* ── Compare section ── */
+    .compare-hero {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 1rem;
+      align-items: start;
+      margin-bottom: 1.5rem;
+    }
+    .compare-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+    .compare-card h3 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.3rem;
+      letter-spacing: 2px;
+    }
+    .compare-card.dijk h3 { color: var(--dijk); }
+    .compare-card.prim h3 { color: var(--prim); }
+    .compare-card .big-num {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.5rem;
+      line-height: 1.1;
+    }
+    .compare-card.dijk .big-num { color: var(--dijk); }
+    .compare-card.prim .big-num { color: var(--prim); }
+    .compare-card .sub { font-size: 0.75rem; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+    .vs-divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 1.5rem;
+    }
+    .vs-circle {
+      width: 50px; height: 50px;
+      background: var(--ink);
+      color: var(--accent);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 1px;
+    }
+
+    .overlap-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .overlap-section h3 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem;
+      letter-spacing: 1px;
+      color: var(--shared);
+      margin-bottom: 1rem;
+    }
+    .overlap-bar {
+      display: flex;
+      height: 28px;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+      gap: 2px;
+    }
+    .bar-seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      transition: flex 0.4s ease;
+    }
+    .bar-seg.dijk { background: var(--dijk); color: #fff; }
+    .bar-seg.shared { background: var(--shared); color: #fff; }
+    .bar-seg.prim { background: var(--prim); color: #fff; }
+    .overlap-legend { display: flex; gap: 1rem; font-size: 0.72rem; font-family: 'IBM Plex Mono', monospace; color: var(--muted); }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+
+    .diff-table-wrap { overflow-x: auto; }
+
+    /* Complexity table */
+    .complexity-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .complexity-table th {
+      background: var(--ink);
+      color: var(--accent);
+      padding: 8px 12px;
+      text-align: left;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 1px;
+    }
+    .complexity-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .complexity-table tr:hover td { background: var(--surface); }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+
+    /* Steps stepper */
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .step-counter { font-family: 'IBM Plex Mono', monospace; font-size: 0.78rem; color: var(--muted); }
+    .progress-track { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 2px; transition: width 0.35s; }
+    .progress-fill.dijk { background: var(--dijk); }
+    .progress-fill.prim { background: var(--prim); }
+
+    .step-log {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem;
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.6;
+    }
+    .step-log .step-item {
+      padding: 3px 6px;
+      border-radius: 3px;
+      margin-bottom: 2px;
+      animation: fadeRow 0.25s ease;
+    }
+    .step-log .step-item.active { background: rgba(0,0,0,0.05); }
+    @keyframes fadeRow { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .hl-dijk { color: var(--dijk); }
+    .hl-prim  { color: var(--prim); }
+    .hl-val   { color: var(--ink); font-weight: 700; }
+
+    /* Loading overlay */
+    .loading {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(245,240,232,0.85);
+      z-index: 99;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2rem;
+      letter-spacing: 4px;
+      color: var(--ink);
+    }
+    .loading.show { display: flex; }
+    .loading span { animation: pulse 0.8s ease-in-out infinite alternate; }
+    @keyframes pulse { from { opacity: 0.4; } to { opacity: 1; } }
+
+    /* Tooltip */
+    #tooltip {
+      position: fixed;
+      background: var(--ink);
+      color: #f5f0e8;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 200;
+      display: none;
+      white-space: nowrap;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>DIJKSTRA<span class="vs">VS</span>PRIM</h1>
+  <p>GRAPH ALGORITHM COMPARATOR — SHORTEST PATH &amp; MINIMUM SPANNING TREE</p>
+</header>
+
+<div class="wrapper">
+
+  <!-- ── LEFT PANEL ── -->
+  <aside class="left-panel">
+
+    <!-- Node count + source -->
+    <div>
+      <div class="sec-label">Graph Setup</div>
+      <div class="ctrl-row">
+        <label class="field-label">Nodes</label>
+        <input type="number" class="sm" id="numNodes" value="5" min="2" max="8"
+          onchange="rebuildMatrix()"/>
+        <label class="field-label">Source</label>
+        <input type="number" class="sm" id="srcNode" value="0" min="0" max="7"/>
+      </div>
+      <div class="ctrl-row" style="margin-top:0.6rem">
+        <button class="btn btn-outline" onclick="loadExample()">Load Example</button>
+        <button class="btn btn-outline" onclick="randomGraph()">Random</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Adjacency Matrix -->
+    <div>
+      <div class="sec-label">Adjacency Matrix</div>
+      <div class="matrix-wrap">
+        <table class="matrix" id="matrixTable"></table>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Run buttons -->
+    <div>
+      <div class="sec-label">Run</div>
+      <div class="ctrl-row">
+        <button class="btn btn-dijk" onclick="runDijkstra()">▶ Dijkstra</button>
+        <button class="btn btn-prim" onclick="runPrim()">▶ Prim</button>
+      </div>
+      <button class="btn btn-accent" style="width:100%;margin-top:0.5rem" onclick="runCompare()">
+        ⚡ Compare Both
+      </button>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Algorithm info -->
+    <div class="algo-card dijk">
+      <div class="algo-title">Dijkstra's Algorithm</div>
+      <p>Finds shortest paths from a source node to all other nodes in a weighted graph.</p>
+      <div class="badge-mono">O(V²) · Greedy · SPT</div>
+    </div>
+    <div class="algo-card prim">
+      <div class="algo-title">Prim's Algorithm</div>
+      <p>Builds a Minimum Spanning Tree by greedily adding the cheapest edge connecting the MST to a new vertex.</p>
+      <div class="badge-mono">O(V²) · Greedy · MST</div>
+    </div>
+
+  </aside>
+
+  <!-- ── RIGHT PANEL ── -->
+  <div class="right-panel">
+
+    <!-- Tab bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active dijk" onclick="switchTab('dijkstra',this)">DIJKSTRA</button>
+      <button class="tab-btn prim" onclick="switchTab('prim',this)">PRIM'S MST</button>
+      <button class="tab-btn compare" onclick="switchTab('compare',this)">COMPARE ⚡</button>
+    </div>
+
+    <!-- ── DIJKSTRA TAB ── -->
+    <div class="tab-content active" id="tab-dijkstra">
+      <div class="canvas-container">
+        <div class="canvas-label">SHORTEST PATH TREE</div>
+        <svg id="svg-dijk"></svg>
+      </div>
+
+      <div class="stepper">
+        <button class="btn btn-outline" style="padding:0.3rem 0.7rem;font-size:0.75rem" onclick="dStep(-1,'dijk')">← Prev</button>
+        <button class="btn btn-outline" style="padding:0.3rem 0.7rem;font-size:0.75rem" onclick="togglePlay('dijk')">▶ Play</button>
+        <button class="btn btn-outline" style="padding:0.3rem 0.7rem;font-size:0.75rem" onclick="dStep(1,'dijk')">Next →</button>
+        <div class="progress-track"><div class="progress-fill dijk" id="prog-dijk" style="width:0%"></div></div>
+        <span class="step-counter" id="sc-dijk">—</span>
+      </div>
+      <div class="step-log" id="log-dijk"><span style="color:var(--muted)">Run Dijkstra to see steps…</span></div>
+
+      <br/>
+      <div class="result-grid" id="dijk-results" style="display:none">
+        <div class="result-card dijk">
+          <h3>Distances from Source</h3>
+          <table class="data-table" id="dijk-dist-table"></table>
+        </div>
+        <div class="result-card">
+          <h3 style="color:var(--muted)">Shortest Paths</h3>
+          <table class="data-table" id="dijk-path-table"></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PRIM TAB ── -->
+    <div class="tab-content" id="tab-prim">
+      <div class="canvas-container">
+        <div class="canvas-label">MINIMUM SPANNING TREE</div>
+        <svg id="svg-prim"></svg>
+      </div>
+
+      <div class="stepper">
+        <button class="btn btn-outline" style="padding:0.3rem 0.7rem;font-size:0.75rem" onclick="dStep(-1,'prim')">← Prev</button>
+        <button class="btn btn-outline" style="padding:0.3rem 0.7rem;font-size:0.75rem" onclick="togglePlay('prim')">▶ Play</button>
+        <button class="btn btn-outline" style="padding:0.3rem 0.7rem;font-size:0.75rem" onclick="dStep(1,'prim')">Next →</button>
+        <div class="progress-track"><div class="progress-fill prim" id="prog-prim" style="width:0%"></div></div>
+        <span class="step-counter" id="sc-prim">—</span>
+      </div>
+      <div class="step-log" id="log-prim"><span style="color:var(--muted)">Run Prim's to see steps…</span></div>
+
+      <br/>
+      <div class="result-grid" id="prim-results" style="display:none">
+        <div class="result-card prim">
+          <h3>MST Edges</h3>
+          <table class="data-table" id="prim-edge-table"></table>
+        </div>
+        <div class="result-card">
+          <h3 style="color:var(--accent)">MST Total Weight</h3>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:3rem;color:var(--prim)" id="prim-total">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── COMPARE TAB ── -->
+    <div class="tab-content" id="tab-compare">
+
+      <div class="compare-hero" id="compare-hero" style="display:none">
+        <div class="compare-card dijk">
+          <h3>Dijkstra</h3>
+          <div class="big-num" id="c-dijk-total">—</div>
+          <div class="sub">total path cost (sum)</div>
+          <div style="margin-top:0.75rem;font-size:0.78rem;color:var(--muted)" id="c-dijk-steps">— steps</div>
+          <div style="font-size:0.75rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:4px" id="c-dijk-rt">—</div>
+        </div>
+        <div class="vs-divider"><div class="vs-circle">VS</div></div>
+        <div class="compare-card prim">
+          <h3>Prim's MST</h3>
+          <div class="big-num" id="c-prim-total">—</div>
+          <div class="sub">MST total weight</div>
+          <div style="margin-top:0.75rem;font-size:0.78rem;color:var(--muted)" id="c-prim-steps">— steps</div>
+          <div style="font-size:0.75rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:4px" id="c-prim-rt">—</div>
+        </div>
+      </div>
+
+      <!-- Canvas -->
+      <div class="canvas-container" id="compare-canvas-wrap" style="display:none">
+        <div class="canvas-label">EDGE OVERLAP — <span style="color:var(--dijk)">■ DIJKSTRA</span> <span style="color:var(--shared)">■ SHARED</span> <span style="color:var(--prim)">■ PRIM</span></div>
+        <svg id="svg-compare"></svg>
+      </div>
+
+      <!-- Overlap bar -->
+      <div class="overlap-section" id="overlap-section" style="display:none">
+        <h3>Edge Overlap Analysis</h3>
+        <div class="overlap-bar" id="overlap-bar"></div>
+        <div class="overlap-legend">
+          <span><span class="legend-dot" style="background:var(--dijk)"></span>Only in Dijkstra SPT</span>
+          <span><span class="legend-dot" style="background:var(--shared)"></span>Shared edges</span>
+          <span><span class="legend-dot" style="background:var(--prim)"></span>Only in Prim MST</span>
+        </div>
+        <div id="overlap-detail" style="margin-top:1rem"></div>
+      </div>
+
+      <!-- Complexity Table -->
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1.25rem">
+        <div class="sec-label" style="margin-bottom:0.75rem">Algorithm Comparison</div>
+        <table class="complexity-table">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th style="color:#e87070">Dijkstra</th>
+              <th style="color:#70c090">Prim's</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Goal</td><td>Shortest paths (SPT)</td><td>Min Spanning Tree (MST)</td></tr>
+            <tr><td>Output</td><td>Distances to all nodes</td><td>Tree of n-1 edges</td></tr>
+            <tr><td>Time (matrix)</td><td class="mono">O(V²)</td><td class="mono">O(V²)</td></tr>
+            <tr><td>Time (heap)</td><td class="mono">O((V+E) log V)</td><td class="mono">O((V+E) log V)</td></tr>
+            <tr><td>Negative edges</td><td>❌ Not supported</td><td>✅ Supported</td></tr>
+            <tr><td>Source node</td><td>Required</td><td>Any (arbitrary)</td></tr>
+            <tr><td>Greedy choice</td><td>Min dist from source</td><td>Min edge to MST</td></tr>
+            <tr><td>Relation</td><td colspan="2" style="text-align:center;color:var(--muted)">Both use greedy strategy + min-priority queue</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="loading" id="loading"><span>COMPUTING…</span></div>
+<div id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════
+const API = 'http://localhost:5000/api';
+let numNodes = 5;
+let nodeLabels = ['A','B','C','D','E'];
+let matrix = [];
+let dijkResult = null, primResult = null, compareResult = null;
+let dijkStep = -1, primStep = -1;
+let dijkSteps = [], primSteps = [];
+let playTimer = { dijk: null, prim: null };
+let isPlaying = { dijk: false, prim: false };
+
+// ═══════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  loadExample();
+});
+
+function loadExample() {
+  document.getElementById('numNodes').value = 5;
+  document.getElementById('srcNode').value = 0;
+  numNodes = 5;
+  nodeLabels = ['A','B','C','D','E'];
+  matrix = [
+    [0,2,0,6,0],
+    [2,0,3,8,5],
+    [0,3,0,0,7],
+    [6,8,0,0,9],
+    [0,5,7,9,0]
+  ];
+  buildMatrixUI();
+  renderBaseGraph('svg-dijk', null, null);
+  renderBaseGraph('svg-prim', null, null);
+}
+
+function rebuildMatrix() {
+  numNodes = parseInt(document.getElementById('numNodes').value);
+  nodeLabels = Array.from({length:numNodes}, (_,i) => String.fromCharCode(65+i));
+  matrix = Array.from({length:numNodes}, () => Array(numNodes).fill(0));
+  buildMatrixUI();
+  renderBaseGraph('svg-dijk', null, null);
+  renderBaseGraph('svg-prim', null, null);
+}
+
+function randomGraph() {
+  numNodes = parseInt(document.getElementById('numNodes').value);
+  nodeLabels = Array.from({length:numNodes}, (_,i) => String.fromCharCode(65+i));
+  matrix = Array.from({length:numNodes}, () => Array(numNodes).fill(0));
+  for (let i = 0; i < numNodes; i++) {
+    for (let j = i+1; j < numNodes; j++) {
+      if (Math.random() > 0.35) {
+        const w = Math.floor(Math.random()*14)+1;
+        matrix[i][j] = w; matrix[j][i] = w;
+      }
+    }
+  }
+  buildMatrixUI();
+  renderBaseGraph('svg-dijk', null, null);
+  renderBaseGraph('svg-prim', null, null);
+}
+
+function buildMatrixUI() {
+  const tbl = document.getElementById('matrixTable');
+  tbl.innerHTML = '';
+  // header row
+  const hr = document.createElement('tr');
+  hr.appendChild(document.createElement('th'));
+  for (let j = 0; j < numNodes; j++) {
+    const th = document.createElement('th');
+    th.textContent = nodeLabels[j];
+    hr.appendChild(th);
+  }
+  tbl.appendChild(hr);
+
+  for (let i = 0; i < numNodes; i++) {
+    const tr = document.createElement('tr');
+    const th = document.createElement('th');
+    th.textContent = nodeLabels[i];
+    tr.appendChild(th);
+    for (let j = 0; j < numNodes; j++) {
+      const td = document.createElement('td');
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.min = 0; inp.max = 99;
+      inp.value = matrix[i][j];
+      if (i === j) inp.classList.add('diagonal');
+      inp.dataset.i = i; inp.dataset.j = j;
+      inp.addEventListener('change', function() {
+        const r = +this.dataset.i, c = +this.dataset.j;
+        const v = Math.max(0, +this.value);
+        this.value = v;
+        matrix[r][c] = v;
+        matrix[c][r] = v; // keep symmetric
+        // update mirrored cell
+        const mirror = tbl.querySelectorAll('input');
+        mirror.forEach(inp2 => {
+          if (+inp2.dataset.i === c && +inp2.dataset.j === r) inp2.value = v;
+        });
+        renderBaseGraph('svg-dijk', null, null);
+        renderBaseGraph('svg-prim', null, null);
+      });
+      td.appendChild(inp);
+      tr.appendChild(td);
+    }
+    tbl.appendChild(tr);
+  }
+}
+
+// ═══════════════════════════════════════════
+// Node layout
+// ═══════════════════════════════════════════
+function getNodePositions(svgId) {
+  const svg = document.getElementById(svgId);
+  const w = svg.clientWidth || 600;
+  const h = svg.clientHeight || 300;
+  const cx = w/2, cy = h/2;
+  const r = Math.min(w,h)*0.35;
+  return Array.from({length:numNodes}, (_,i) => {
+    const a = (2*Math.PI*i/numNodes) - Math.PI/2;
+    return {x: cx + r*Math.cos(a), y: cy + r*Math.sin(a)};
+  });
+}
+
+// ═══════════════════════════════════════════
+// Graph renderer
+// ═══════════════════════════════════════════
+function renderBaseGraph(svgId, highlightEdges, nodeStates, distLabels) {
+  const svg = document.getElementById(svgId);
+  if (!svg) return;
+  const w = svg.clientWidth || 600, h = svg.clientHeight || 300;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = '';
+  const ns = 'http://www.w3.org/2000/svg';
+  const pos = getNodePositions(svgId);
+
+  // Draw edges
+  for (let i = 0; i < numNodes; i++) {
+    for (let j = i+1; j < numNodes; j++) {
+      if (matrix[i][j] === 0) continue;
+      const p1 = pos[i], p2 = pos[j];
+      const key = `${i}-${j}`;
+      const state = highlightEdges && highlightEdges[key] ? highlightEdges[key] : '';
+
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1',p1.x); line.setAttribute('y1',p1.y);
+      line.setAttribute('x2',p2.x); line.setAttribute('y2',p2.y);
+      line.classList.add('g-edge');
+      if (state) line.classList.add(state);
+      else if (highlightEdges && Object.keys(highlightEdges).length > 0) line.classList.add('faded');
+      svg.appendChild(line);
+
+      // weight
+      const mx=(p1.x+p2.x)/2, my=(p1.y+p2.y)/2;
+      const dx=p2.y-p1.y, dy=-(p2.x-p1.x);
+      const len=Math.sqrt(dx*dx+dy*dy)||1;
+      const tx=mx+(dx/len)*14, ty=my+(dy/len)*14;
+      const wt = document.createElementNS(ns,'text');
+      wt.setAttribute('x',tx); wt.setAttribute('y',ty);
+      wt.setAttribute('text-anchor','middle'); wt.setAttribute('dominant-baseline','middle');
+      wt.classList.add('g-weight');
+      if (state) wt.classList.add('active');
+      wt.textContent = matrix[i][j];
+      svg.appendChild(wt);
+    }
+  }
+
+  // Draw nodes
+  pos.forEach((p, i) => {
+    const circle = document.createElementNS(ns,'circle');
+    circle.setAttribute('cx',p.x); circle.setAttribute('cy',p.y); circle.setAttribute('r',20);
+    circle.setAttribute('fill','#fff'); circle.setAttribute('stroke','#c8c0b0');
+    circle.setAttribute('stroke-width','2');
+    circle.classList.add('g-node');
+    if (nodeStates && nodeStates[i]) circle.classList.add(nodeStates[i]);
+    svg.appendChild(circle);
+
+    const label = document.createElementNS(ns,'text');
+    label.setAttribute('x',p.x); label.setAttribute('y',p.y);
+    label.setAttribute('text-anchor','middle'); label.setAttribute('dominant-baseline','middle');
+    label.classList.add('g-node-label');
+    label.textContent = nodeLabels[i];
+    svg.appendChild(label);
+
+    // Distance label (Dijkstra)
+    if (distLabels && distLabels[i] !== undefined && distLabels[i] !== null) {
+      const dl = document.createElementNS(ns,'text');
+      dl.setAttribute('x', p.x+14); dl.setAttribute('y', p.y-18);
+      dl.setAttribute('text-anchor','middle');
+      dl.classList.add('g-dist-label');
+      dl.textContent = distLabels[i];
+      svg.appendChild(dl);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+// API Calls
+// ═══════════════════════════════════════════
+function payload(extra={}) {
+  return {
+    num_nodes: numNodes,
+    matrix: matrix.map(r=>[...r]),
+    source: parseInt(document.getElementById('srcNode').value),
+    ...extra
+  };
+}
+
+async function runDijkstra() {
+  showLoading(true);
+  try {
+    const r = await fetch(`${API}/dijkstra`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload())
+    });
+    dijkResult = await r.json();
+    buildDijkSteps(dijkResult);
+    dijkStep = 0;
+    goToStep(0,'dijk');
+    showDijkResults(dijkResult);
+    switchTab('dijkstra', document.querySelector('.tab-btn'));
+  } catch(e) { alert('Cannot connect to Flask backend. Run: python app.py'); }
+  showLoading(false);
+}
+
+async function runPrim() {
+  showLoading(true);
+  try {
+    const r = await fetch(`${API}/prim`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload())
+    });
+    primResult = await r.json();
+    buildPrimSteps(primResult);
+    primStep = 0;
+    goToStep(0,'prim');
+    showPrimResults(primResult);
+    switchTab('prim', document.querySelectorAll('.tab-btn')[1]);
+  } catch(e) { alert('Cannot connect to Flask backend. Run: python app.py'); }
+  showLoading(false);
+}
+
+async function runCompare() {
+  showLoading(true);
+  try {
+    const r = await fetch(`${API}/compare`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload())
+    });
+    compareResult = await r.json();
+    dijkResult = compareResult.dijkstra;
+    primResult = compareResult.prim;
+    buildDijkSteps(dijkResult);
+    buildPrimSteps(primResult);
+    goToStep(0,'dijk');
+    goToStep(0,'prim');
+    showDijkResults(dijkResult);
+    showPrimResults(primResult);
+    showCompare(compareResult);
+    switchTab('compare', document.querySelectorAll('.tab-btn')[2]);
+  } catch(e) { alert('Cannot connect to Flask backend. Run: python app.py'); }
+  showLoading(false);
+}
+
+// ═══════════════════════════════════════════
+// Build animated steps
+// ═══════════════════════════════════════════
+function buildDijkSteps(result) {
+  dijkSteps = [];
+  const accepted = {};
+  result.steps.forEach((s, idx) => {
+    const nodeState = {};
+    for (let i = 0; i <= idx; i++) nodeState[result.steps[i].visited] = 'dijk-node';
+    const distSnap = s.dist_snapshot;
+    dijkSteps.push({ visited: s.visited, accepted: {...accepted}, nodeState, distSnap, updates: s.updates });
+
+    // After adding: mark all edges from visited nodes
+    result.steps.slice(0, idx+1).forEach(st => {
+      for (let v = 0; v < numNodes; v++) {
+        if (matrix[st.visited][v] > 0) {
+          const key = `${Math.min(st.visited,v)}-${Math.max(st.visited,v)}`;
+          accepted[key] = 'dijk-edge';
+        }
+      }
+    });
+  });
+  // Final
+  const finalEdges = {};
+  if (result.paths) {
+    Object.values(result.paths).forEach(path => {
+      for (let i = 0; i < path.length-1; i++) {
+        const key = `${Math.min(path[i],path[i+1])}-${Math.max(path[i],path[i+1])}`;
+        finalEdges[key] = 'dijk-edge';
+      }
+    });
+  }
+  const finalNodes = {};
+  result.steps.forEach(s => { finalNodes[s.visited] = 'dijk-node'; });
+  dijkSteps.push({ visited: null, accepted: finalEdges, nodeState: finalNodes, distSnap: result.distances, updates: [] });
+}
+
+function buildPrimSteps(result) {
+  primSteps = [];
+  const accepted = {};
+  const nodeState = {};
+  result.steps.forEach((s, idx) => {
+    const ns2 = {...nodeState};
+    ns2[s.added] = 'prim-node';
+    nodeState[s.added] = 'prim-node';
+
+    if (idx > 0) {
+      // find the parent edge added
+      const parent = result.parent ? result.parent[s.added] : null;
+      if (parent !== null && parent !== undefined && parent !== -1) {
+        const key = `${Math.min(s.added,parent)}-${Math.max(s.added,parent)}`;
+        accepted[key] = 'prim-edge';
+      }
+    }
+    primSteps.push({ added: s.added, accepted: {...accepted}, nodeState: {...ns2}, updates: s.updates });
+  });
+  // Final
+  const finalEdges = {};
+  result.mst_edges.forEach(e => {
+    const key = `${Math.min(e.from,e.to)}-${Math.max(e.from,e.to)}`;
+    finalEdges[key] = 'prim-edge';
+  });
+  const finalNodes = {};
+  result.steps.forEach(s => { finalNodes[s.added] = 'prim-node'; });
+  primSteps.push({ added: null, accepted: finalEdges, nodeState: finalNodes, updates: [] });
+}
+
+// ═══════════════════════════════════════════
+// Step controls
+// ═══════════════════════════════════════════
+function goToStep(idx, algo) {
+  const steps = algo === 'dijk' ? dijkSteps : primSteps;
+  if (!steps.length) return;
+  idx = Math.max(0, Math.min(steps.length-1, idx));
+  if (algo === 'dijk') dijkStep = idx;
+  else primStep = idx;
+
+  const step = steps[idx];
+  const svgId = algo === 'dijk' ? 'svg-dijk' : 'svg-prim';
+  const distLabels = algo === 'dijk' ? step.distSnap : null;
+  renderBaseGraph(svgId, step.accepted, step.nodeState, distLabels);
+
+  const pct = (idx / (steps.length-1)) * 100;
+  document.getElementById(`prog-${algo}`).style.width = pct+'%';
+  document.getElementById(`sc-${algo}`).textContent = `${idx+1} / ${steps.length}`;
+  updateLog(idx, algo);
+}
+
+function dStep(dir, algo) {
+  const cur = algo === 'dijk' ? dijkStep : primStep;
+  goToStep(cur + dir, algo);
+}
+
+function togglePlay(algo) {
+  isPlaying[algo] = !isPlaying[algo];
+  if (isPlaying[algo]) playNext(algo);
+  else clearTimeout(playTimer[algo]);
+}
+
+function playNext(algo) {
+  if (!isPlaying[algo]) return;
+  const steps = algo === 'dijk' ? dijkSteps : primSteps;
+  const cur = algo === 'dijk' ? dijkStep : primStep;
+  if (cur < steps.length-1) {
+    dStep(1, algo);
+    playTimer[algo] = setTimeout(() => playNext(algo), 800);
+  } else {
+    isPlaying[algo] = false;
+  }
+}
+
+function updateLog(upTo, algo) {
+  const steps = algo === 'dijk' ? dijkSteps : primSteps;
+  const log = document.getElementById(`log-${algo}`);
+  log.innerHTML = '';
+  for (let i = 0; i <= upTo; i++) {
+    const s = steps[i];
+    const div = document.createElement('div');
+    div.className = `step-item${i===upTo?' active':''}`;
+    if (algo === 'dijk') {
+      if (s.visited !== null) {
+        const updates = s.updates.map(u =>
+          `  → ${nodeLabels[u.vertex]}: ${u.old_dist != null ? u.old_dist : '∞'} → <span class="hl-val">${u.new_dist}</span>`
+        ).join('<br>');
+        div.innerHTML = `<span class="hl-dijk">▶ Visit ${nodeLabels[s.visited]}</span>${updates ? '<br>'+updates : ''}`;
+      } else {
+        div.innerHTML = `<span class="hl-dijk">✓ Done — Shortest path tree complete</span>`;
+      }
+    } else {
+      if (s.added !== null) {
+        const updates = s.updates.map(u =>
+          `  → key[${nodeLabels[u.vertex]}]: ${u.old_key != null ? u.old_key : '∞'} → <span class="hl-val">${u.new_key}</span>`
+        ).join('<br>');
+        div.innerHTML = `<span class="hl-prim">▶ Add ${nodeLabels[s.added]} to MST</span>${updates ? '<br>'+updates : ''}`;
+      } else {
+        div.innerHTML = `<span class="hl-prim">✓ Done — MST complete</span>`;
+      }
+    }
+    log.appendChild(div);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+
+// ═══════════════════════════════════════════
+// Result display
+// ═══════════════════════════════════════════
+function showDijkResults(r) {
+  document.getElementById('dijk-results').style.display = 'grid';
+  const dt = document.getElementById('dijk-dist-table');
+  dt.innerHTML = '<tr><th>Node</th><th>Distance</th></tr>';
+  r.distances.forEach((d, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><b>${nodeLabels[i]}</b></td><td style="color:var(--dijk);font-family:'IBM Plex Mono',monospace">${d !== null ? d : '∞'}</td>`;
+    dt.appendChild(tr);
+  });
+  const pt = document.getElementById('dijk-path-table');
+  pt.innerHTML = '<tr><th>To</th><th>Path</th></tr>';
+  Object.entries(r.paths).forEach(([v, path]) => {
+    const tr = document.createElement('tr');
+    const pathStr = path.map(n => nodeLabels[n]).join(' → ');
+    tr.innerHTML = `<td><b>${nodeLabels[v]}</b></td><td class="tag-path"><span class="arrow">${pathStr || '—'}</span></td>`;
+    pt.appendChild(tr);
+  });
+}
+
+function showPrimResults(r) {
+  document.getElementById('prim-results').style.display = 'grid';
+  document.getElementById('prim-total').textContent = r.total_weight;
+  const et = document.getElementById('prim-edge-table');
+  et.innerHTML = '<tr><th>Edge</th><th>Weight</th></tr>';
+  r.mst_edges.forEach(e => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="font-family:'IBM Plex Mono',monospace">${nodeLabels[e.from]} — ${nodeLabels[e.to]}</td><td style="color:var(--prim);font-weight:700">${e.weight}</td>`;
+    et.appendChild(tr);
+  });
+}
+
+function showCompare(r) {
+  const a = r.analysis;
+  document.getElementById('compare-hero').style.display = 'grid';
+  document.getElementById('compare-canvas-wrap').style.display = 'block';
+  document.getElementById('overlap-section').style.display = 'block';
+  document.getElementById('c-dijk-total').textContent = a.dijkstra_total_path_cost;
+  document.getElementById('c-prim-total').textContent = a.prim_total_mst_weight;
+  document.getElementById('c-dijk-steps').textContent = `${a.dijkstra_steps} steps`;
+  document.getElementById('c-prim-steps').textContent = `${a.prim_steps} steps`;
+  document.getElementById('c-dijk-rt').textContent = `Runtime: ${r.dijkstra.runtime_ms}ms`;
+  document.getElementById('c-prim-rt').textContent = `Runtime: ${r.prim.runtime_ms}ms`;
+
+  // Compare canvas
+  const ov = r.overlap;
+  const edgeMap = {};
+  ov.shared_edges.forEach(([u,v]) => { edgeMap[`${u}-${v}`] = 'shared-edge'; });
+  ov.only_in_dijkstra.forEach(([u,v]) => { edgeMap[`${u}-${v}`] = 'dijk-edge'; });
+  ov.only_in_prim.forEach(([u,v]) => { edgeMap[`${u}-${v}`] = 'prim-edge'; });
+  renderBaseGraph('svg-compare', edgeMap, {}, null);
+
+  // Overlap bar
+  const total = ov.total_dijkstra_edges + ov.total_prim_edges - ov.shared_count;
+  const bar = document.getElementById('overlap-bar');
+  bar.innerHTML = '';
+  const parts = [
+    { cls:'dijk', count: ov.only_in_dijkstra.length, label: `Dijkstra only: ${ov.only_in_dijkstra.length}` },
+    { cls:'shared', count: ov.shared_count, label: `Shared: ${ov.shared_count}` },
+    { cls:'prim', count: ov.only_in_prim.length, label: `Prim only: ${ov.only_in_prim.length}` }
+  ];
+  parts.forEach(p => {
+    if (p.count === 0) return;
+    const seg = document.createElement('div');
+    seg.className = `bar-seg ${p.cls}`;
+    seg.style.flex = p.count;
+    seg.textContent = p.count > 0 ? p.count : '';
+    seg.title = p.label;
+    bar.appendChild(seg);
+  });
+
+  // Detail
+  const detail = document.getElementById('overlap-detail');
+  detail.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem;font-size:0.78rem">
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;color:var(--dijk);font-weight:700;margin-bottom:4px">DIJKSTRA ONLY</div>
+        ${ov.only_in_dijkstra.length ? ov.only_in_dijkstra.map(([u,v])=>`<div>${nodeLabels[u]}–${nodeLabels[v]}</div>`).join('') : '<div style="color:var(--muted)">—</div>'}
+      </div>
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;color:var(--shared);font-weight:700;margin-bottom:4px">SHARED</div>
+        ${ov.shared_edges.length ? ov.shared_edges.map(([u,v])=>`<div>${nodeLabels[u]}–${nodeLabels[v]}</div>`).join('') : '<div style="color:var(--muted)">—</div>'}
+      </div>
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;color:var(--prim);font-weight:700;margin-bottom:4px">PRIM ONLY</div>
+        ${ov.only_in_prim.length ? ov.only_in_prim.map(([u,v])=>`<div>${nodeLabels[u]}–${nodeLabels[v]}</div>`).join('') : '<div style="color:var(--muted)">—</div>'}
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════
+// Tabs
+// ═══════════════════════════════════════════
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active','dijk','prim','compare'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  const map = {dijkstra:'dijk',prim:'prim',compare:'compare'};
+  const activeBtn = document.querySelectorAll('.tab-btn')[{dijkstra:0,prim:1,compare:2}[name]];
+  if (activeBtn) { activeBtn.classList.add('active', map[name]); }
+}
+
+// ═══════════════════════════════════════════
+// Util
+// ═══════════════════════════════════════════
+function showLoading(show) {
+  document.getElementById('loading').classList.toggle('show', show);
+}
+
+window.addEventListener('resize', () => {
+  renderBaseGraph('svg-dijk', dijkStep>=0 && dijkSteps[dijkStep] ? dijkSteps[dijkStep].accepted : null,
+    dijkStep>=0 && dijkSteps[dijkStep] ? dijkSteps[dijkStep].nodeState : null);
+  renderBaseGraph('svg-prim', primStep>=0 && primSteps[primStep] ? primSteps[primStep].accepted : null,
+    primStep>=0 && primSteps[primStep] ? primSteps[primStep].nodeState : null);
+});
+</script>
+</body>
+</html>

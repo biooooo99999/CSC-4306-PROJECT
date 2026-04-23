@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kruskal's MST Visualizer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --card: #16161f;
+      --border: #2a2a3a;
+      --accent: #00f5a0;
+      --accent2: #7c3aed;
+      --rejected: #ff4d6d;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --edge-default: #2a2a3a;
+      --edge-candidate: #f59e0b;
+      --edge-accepted: #00f5a0;
+      --edge-rejected: #ff4d6d;
+      --node-fill: #1e1e2e;
+      --node-stroke: #4a4a6a;
+      --node-mst: #00f5a0;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 1.5rem 2rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+    header .logo {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      color: var(--accent);
+    }
+    header .logo span { color: var(--text); }
+    header p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* ── Layout ── */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      grid-template-rows: auto 1fr;
+      gap: 0;
+    }
+
+    /* ── Left Panel ── */
+    .panel {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      overflow-y: auto;
+      grid-row: 1 / 3;
+    }
+
+    .section-title {
+      font-size: 0.7rem;
+      font-family: 'Space Mono', monospace;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    /* Graph Config */
+    .config-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      min-width: 80px;
+    }
+    input[type="number"], input[type="text"] {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0.4rem 0.6rem;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.82rem;
+      width: 70px;
+      transition: border-color 0.2s;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+
+    /* Edge list */
+    .edge-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .edge-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.35rem 0.6rem;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.78rem;
+      transition: border-color 0.2s;
+    }
+    .edge-item input { width: 46px; padding: 0.2rem 0.4rem; }
+    .edge-item .sep { color: var(--muted); }
+    .edge-item button {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: var(--rejected);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0 2px;
+      opacity: 0.6;
+      transition: opacity 0.2s;
+    }
+    .edge-item button:hover { opacity: 1; }
+
+    /* Buttons */
+    .btn {
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-family: 'Syne', sans-serif;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+    }
+    .btn-primary:hover { filter: brightness(1.15); transform: translateY(-1px); }
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-sm { padding: 0.35rem 0.75rem; font-size: 0.78rem; }
+    .btn-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    /* Steps log */
+    .steps-log {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .step-entry {
+      display: flex;
+      gap: 0.6rem;
+      align-items: flex-start;
+      padding: 0.5rem 0.7rem;
+      border-radius: 6px;
+      border-left: 3px solid transparent;
+      background: var(--card);
+      font-size: 0.78rem;
+      font-family: 'Space Mono', monospace;
+      opacity: 0;
+      transform: translateX(-8px);
+      animation: slideIn 0.3s forwards;
+    }
+    @keyframes slideIn {
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .step-entry.accepted { border-left-color: var(--accent); }
+    .step-entry.rejected { border-left-color: var(--rejected); }
+    .step-entry .badge {
+      font-size: 0.65rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 3px;
+      font-weight: 700;
+      white-space: nowrap;
+      margin-top: 1px;
+    }
+    .badge.accepted { background: rgba(0,245,160,0.15); color: var(--accent); }
+    .badge.rejected { background: rgba(255,77,109,0.15); color: var(--rejected); }
+    .step-info { color: var(--muted); font-size: 0.72rem; margin-top: 2px; }
+
+    /* Result */
+    .result-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .result-box .total {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .result-box .label { font-size: 0.72rem; font-family: 'Space Mono', monospace; color: var(--muted); }
+    .mst-edge-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+    .mst-tag {
+      background: rgba(0,245,160,0.1);
+      border: 1px solid rgba(0,245,160,0.25);
+      color: var(--accent);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 4px;
+    }
+
+    /* ── Canvas area ── */
+    .canvas-area {
+      position: relative;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .canvas-area svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ── Controls bar ── */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 1.5rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .step-counter {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-left: auto;
+    }
+    .progress-bar {
+      flex: 1;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      max-width: 200px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+
+    /* Grid BG */
+    .canvas-area::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(42,42,58,0.4) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(42,42,58,0.4) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    /* SVG elements */
+    .graph-edge {
+      stroke-width: 2.5;
+      stroke: var(--edge-default);
+      transition: stroke 0.4s, stroke-width 0.4s, opacity 0.4s;
+      stroke-linecap: round;
+    }
+    .graph-edge.candidate { stroke: var(--edge-candidate); stroke-width: 3.5; filter: drop-shadow(0 0 5px var(--edge-candidate)); }
+    .graph-edge.accepted  { stroke: var(--edge-accepted);  stroke-width: 3.5; filter: drop-shadow(0 0 8px var(--edge-accepted)); }
+    .graph-edge.rejected  { stroke: var(--edge-rejected);  stroke-width: 2; opacity: 0.35; }
+
+    .node-circle { transition: fill 0.3s, stroke 0.3s, filter 0.3s; }
+    .node-circle.in-mst { fill: rgba(0,245,160,0.15); stroke: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+
+    .edge-weight {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      fill: var(--muted);
+      pointer-events: none;
+      transition: fill 0.3s;
+    }
+    .edge-weight.active { fill: var(--text); font-weight: 700; }
+
+    .node-label {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      fill: var(--text);
+      pointer-events: none;
+    }
+
+    /* Empty state */
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      pointer-events: none;
+    }
+    .empty-state .big { font-size: 3rem; opacity: 0.15; }
+    .empty-state p { color: var(--muted); font-family: 'Space Mono', monospace; font-size: 0.8rem; }
+
+    /* Tooltip */
+    #tooltip {
+      position: fixed;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.7rem;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text);
+      pointer-events: none;
+      z-index: 999;
+      display: none;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Speed selector */
+    select {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0.4rem 0.6rem;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    select:focus { outline: none; border-color: var(--accent); }
+
+    .separator { height: 1px; background: var(--border); margin: 0.25rem 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">KRUSKAL<span>'s</span></div>
+  <p>Minimum Spanning Tree — Interactive Visualizer</p>
+</header>
+
+<main>
+  <!-- ── Left Panel ── -->
+  <aside class="panel">
+
+    <!-- Graph config -->
+    <div>
+      <div class="section-title">Graph Setup</div>
+      <div class="config-row" style="margin-bottom:0.6rem">
+        <label>Nodes</label>
+        <input type="number" id="numNodes" value="6" min="2" max="12" />
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary btn-sm" onclick="loadExample()">Load Example</button>
+        <button class="btn btn-secondary btn-sm" onclick="randomGraph()">Random Graph</button>
+      </div>
+    </div>
+
+    <div class="separator"></div>
+
+    <!-- Edge editor -->
+    <div>
+      <div class="section-title">Edges</div>
+      <div class="edge-list" id="edgeList"></div>
+      <div class="btn-row" style="margin-top:0.6rem">
+        <button class="btn btn-secondary btn-sm" onclick="addEdge()">+ Add Edge</button>
+        <button class="btn btn-secondary btn-sm" onclick="clearEdges()">Clear All</button>
+      </div>
+    </div>
+
+    <div class="separator"></div>
+
+    <!-- Run -->
+    <div>
+      <div class="section-title">Run</div>
+      <button class="btn btn-primary" style="width:100%" onclick="runKruskal()">▶ Run Kruskal</button>
+    </div>
+
+    <div class="separator"></div>
+
+    <!-- Result -->
+    <div id="resultSection" style="display:none">
+      <div class="section-title">Result</div>
+      <div class="result-box">
+        <div class="label">Total MST Weight</div>
+        <div class="total" id="totalWeight">—</div>
+        <div class="mst-edge-tags" id="mstEdgeTags"></div>
+      </div>
+    </div>
+
+    <!-- Steps log -->
+    <div id="stepsSection" style="display:none">
+      <div class="section-title">Step Log</div>
+      <div class="steps-log" id="stepsLog"></div>
+    </div>
+
+  </aside>
+
+  <!-- ── Canvas ── -->
+  <div class="canvas-area" id="canvasArea">
+    <svg id="graphSvg"></svg>
+    <div class="empty-state" id="emptyState">
+      <div class="big">⬡</div>
+      <p>Add edges and click Run Kruskal</p>
+    </div>
+  </div>
+
+  <!-- ── Controls bar ── -->
+  <div class="controls-bar">
+    <button class="btn btn-secondary btn-sm" id="btnPrev" onclick="stepPrev()" disabled>← Prev</button>
+    <button class="btn btn-secondary btn-sm" id="btnPlay" onclick="togglePlay()">▶ Play</button>
+    <button class="btn btn-secondary btn-sm" id="btnNext" onclick="stepNext()" disabled>Next →</button>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <label style="min-width:auto">Speed</label>
+    <select id="speedSelect">
+      <option value="1200">Slow</option>
+      <option value="700" selected>Normal</option>
+      <option value="350">Fast</option>
+    </select>
+    <span class="step-counter" id="stepCounter">—</span>
+  </div>
+</main>
+
+<div id="tooltip"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────
+const API_BASE = '/api'; // Use relative paths
+
+let edges = [];
+let nodePositions = [];
+let kruskalResult = null;
+let currentStep = -1;
+let playTimer = null;
+let isPlaying = false;
+let numNodes = 6;
+let nodeLabels = [];
+
+// ─────────────────────────────────────────────
+// Initialisation
+// ─────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('numNodes').addEventListener('change', e => {
+    numNodes = parseInt(e.target.value);
+    generateLabels();
+    computeNodePositions();
+    renderGraph();
+  });
+  generateLabels();
+  loadExample();
+});
+
+function generateLabels() {
+  const val = document.getElementById('numNodes').value;
+  numNodes = parseInt(val);
+  nodeLabels = Array.from({ length: numNodes }, (_, i) => String.fromCharCode(65 + i));
+}
+
+// ─────────────────────────────────────────────
+// Example / Random
+// ─────────────────────────────────────────────
+async function loadExample() {
+  try {
+    const res = await fetch(`${API_BASE}/example`);
+    const data = await res.json();
+    document.getElementById('numNodes').value = data.num_nodes;
+    numNodes = data.num_nodes;
+    nodeLabels = data.node_labels || Array.from({ length: numNodes }, (_, i) => String.fromCharCode(65 + i));
+    edges = data.edges;
+    resetVisualization();
+    computeNodePositions();
+    renderEdgeList();
+    renderGraph();
+  } catch {
+    // fallback inline
+    document.getElementById('numNodes').value = 6;
+    numNodes = 6;
+    generateLabels();
+    edges = [
+      {from:0,to:1,weight:4},{from:0,to:2,weight:2},
+      {from:1,to:2,weight:1},{from:1,to:3,weight:5},
+      {from:2,to:3,weight:8},{from:2,to:4,weight:10},
+      {from:3,to:4,weight:2},{from:3,to:5,weight:6},
+      {from:4,to:5,weight:3}
+    ];
+    resetVisualization();
+    computeNodePositions();
+    renderEdgeList();
+    renderGraph();
+  }
+}
+
+function randomGraph() {
+  numNodes = parseInt(document.getElementById('numNodes').value);
+  generateLabels();
+  edges = [];
+  const seen = new Set();
+  const n = numNodes;
+  // Ensure connected: chain
+  for (let i = 0; i < n - 1; i++) {
+    edges.push({ from: i, to: i + 1, weight: Math.floor(Math.random() * 15) + 1 });
+    seen.add(`${i}-${i+1}`);
+  }
+  // Random extras
+  const extras = Math.floor(Math.random() * n) + n;
+  for (let i = 0; i < extras; i++) {
+    let u = Math.floor(Math.random() * n);
+    let v = Math.floor(Math.random() * n);
+    if (u === v) continue;
+    if (u > v) [u, v] = [v, u];
+    const key = `${u}-${v}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      edges.push({ from: u, to: v, weight: Math.floor(Math.random() * 15) + 1 });
+    }
+  }
+  resetVisualization();
+  computeNodePositions();
+  renderEdgeList();
+  renderGraph();
+}
+
+// ─────────────────────────────────────────────
+// Node positions — circle layout
+// ─────────────────────────────────────────────
+function computeNodePositions() {
+  const svg = document.getElementById('graphSvg');
+  const w = svg.clientWidth || 700;
+  const h = svg.clientHeight || 480;
+  const cx = w / 2, cy = h / 2;
+  const r = Math.min(w, h) * 0.36;
+  nodePositions = Array.from({ length: numNodes }, (_, i) => {
+    const angle = (2 * Math.PI * i / numNodes) - Math.PI / 2;
+    return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+  });
+}
+
+// ─────────────────────────────────────────────
+// Edge list UI
+// ─────────────────────────────────────────────
+function renderEdgeList() {
+  const list = document.getElementById('edgeList');
+  list.innerHTML = '';
+  edges.forEach((e, i) => {
+    const div = document.createElement('div');
+    div.className = 'edge-item';
+    div.innerHTML = `
+      <input type="number" value="${e.from}" min="0" max="${numNodes-1}"
+        onchange="edges[${i}].from=Math.max(0,Math.min(numNodes-1,+this.value));renderGraph()" title="From (0-indexed)" />
+      <span class="sep">→</span>
+      <input type="number" value="${e.to}" min="0" max="${numNodes-1}"
+        onchange="edges[${i}].to=Math.max(0,Math.min(numNodes-1,+this.value));renderGraph()" title="To (0-indexed)" />
+      <span class="sep">w:</span>
+      <input type="number" value="${e.weight}" min="1"
+        onchange="edges[${i}].weight=+this.value;renderGraph()" title="Weight" />
+      <button onclick="removeEdge(${i})" title="Remove">✕</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function addEdge() {
+  edges.push({ from: 0, to: 1, weight: 1 });
+  renderEdgeList();
+}
+
+function removeEdge(i) {
+  edges.splice(i, 1);
+  renderEdgeList();
+  renderGraph();
+}
+
+function clearEdges() {
+  edges = [];
+  renderEdgeList();
+  resetVisualization();
+  renderGraph();
+}
+
+// ─────────────────────────────────────────────
+// Graph SVG rendering
+// ─────────────────────────────────────────────
+function renderGraph(stepState = null) {
+  const svg = document.getElementById('graphSvg');
+  const w = svg.clientWidth || 700;
+  const h = svg.clientHeight || 480;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = '';
+
+  const emptyState = document.getElementById('emptyState');
+  if (edges.length === 0) { emptyState.style.display = 'flex'; return; }
+  emptyState.style.display = 'none';
+
+  if (nodePositions.length !== numNodes) computeNodePositions();
+
+  // Determine edge/node states
+  const edgeStates = {}; // key → 'accepted'|'rejected'|'candidate'|''
+  const nodeInMST = new Set();
+
+  if (stepState) {
+    stepState.accepted.forEach(key => { edgeStates[key] = 'accepted'; });
+    stepState.rejected.forEach(key => { edgeStates[key] = 'rejected'; });
+    if (stepState.candidate) edgeStates[stepState.candidate] = 'candidate';
+    stepState.mstNodes.forEach(n => nodeInMST.add(n));
+  }
+
+  const ns = 'http://www.w3.org/2000/svg';
+
+  // Draw edges
+  edges.forEach((e, i) => {
+    const p1 = nodePositions[e.from];
+    const p2 = nodePositions[e.to];
+    if (!p1 || !p2) return;
+    const key = edgeKey(e.from, e.to, i);
+    const state = edgeStates[key] || '';
+
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', p1.x); line.setAttribute('y1', p1.y);
+    line.setAttribute('x2', p2.x); line.setAttribute('y2', p2.y);
+    line.classList.add('graph-edge');
+    if (state) line.classList.add(state);
+    svg.appendChild(line);
+
+    // Weight label
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    const dx = p2.y - p1.y, dy = -(p2.x - p1.x);
+    const len = Math.sqrt(dx*dx+dy*dy) || 1;
+    const tx = mx + (dx/len)*13, ty = my + (dy/len)*13;
+
+    const wt = document.createElementNS(ns, 'text');
+    wt.setAttribute('x', tx); wt.setAttribute('y', ty);
+    wt.setAttribute('text-anchor', 'middle');
+    wt.setAttribute('dominant-baseline', 'middle');
+    wt.classList.add('edge-weight');
+    if (state === 'candidate') wt.classList.add('active');
+    wt.textContent = e.weight;
+    svg.appendChild(wt);
+  });
+
+  // Draw nodes
+  nodePositions.forEach((pos, i) => {
+    const g = document.createElementNS(ns, 'g');
+    g.style.cursor = 'default';
+
+    const circle = document.createElementNS(ns, 'circle');
+    circle.setAttribute('cx', pos.x); circle.setAttribute('cy', pos.y);
+    circle.setAttribute('r', 22);
+    circle.setAttribute('fill', 'var(--node-fill)');
+    circle.setAttribute('stroke', 'var(--node-stroke)');
+    circle.setAttribute('stroke-width', 2);
+    circle.classList.add('node-circle');
+    if (nodeInMST.has(i)) circle.classList.add('in-mst');
+
+    const label = document.createElementNS(ns, 'text');
+    label.setAttribute('x', pos.x); label.setAttribute('y', pos.y);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('dominant-baseline', 'middle');
+    label.classList.add('node-label');
+    label.textContent = nodeLabels[i] || i;
+
+    g.appendChild(circle);
+    g.appendChild(label);
+    svg.appendChild(g);
+  });
+}
+
+function edgeKey(u, v, i) {
+  return `${Math.min(u,v)}-${Math.max(u,v)}-${i}`;
+}
+
+// ─────────────────────────────────────────────
+// Run Kruskal
+// ─────────────────────────────────────────────
+async function runKruskal() {
+  if (edges.length === 0) { alert('Please add some edges first.'); return; }
+  resetVisualization();
+
+  const payload = {
+    num_nodes: numNodes,
+    edges: edges.map(e => ({ from: e.from, to: e.to, weight: e.weight }))
+  };
+
+  try {
+    const res = await fetch(`${API_BASE}/kruskal`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      alert(`Error: ${err.error}`);
+      return;
+    }
+    kruskalResult = await res.json();
+    showResult(kruskalResult);
+    buildSteps(kruskalResult);
+    document.getElementById('btnPrev').disabled = false;
+    document.getElementById('btnNext').disabled = false;
+    goToStep(0);
+  } catch (e) {
+    alert('Could not connect to Python backend. Is Flask running on port 5000?\n\nRun: python app.py');
+  }
+}
+
+// ─────────────────────────────────────────────
+// Steps & Animation
+// ─────────────────────────────────────────────
+let builtSteps = [];
+
+function buildSteps(result) {
+  builtSteps = [];
+  const acceptedKeys = [];
+  const rejectedKeys = [];
+
+  result.steps.forEach((step, si) => {
+    // Find edge index
+    const ei = edges.findIndex((e, i) =>
+      ((e.from === step.edge.from && e.to === step.edge.to) ||
+       (e.from === step.edge.to && e.to === step.edge.from)) &&
+      e.weight === step.edge.weight
+    );
+    const key = edgeKey(step.edge.from, step.edge.to, ei >= 0 ? ei : si);
+
+    const mstNodes = new Set();
+    result.steps.slice(0, si + 1)
+      .filter(s => s.action === 'accepted')
+      .forEach(s => { mstNodes.add(s.edge.from); mstNodes.add(s.edge.to); });
+
+    builtSteps.push({
+      candidate: key,
+      accepted: [...acceptedKeys],
+      rejected: [...rejectedKeys],
+      mstNodes: [...mstNodes],
+      step
+    });
+
+    if (step.action === 'accepted') acceptedKeys.push(key);
+    else rejectedKeys.push(key);
+  });
+
+  // Final state
+  builtSteps.push({
+    candidate: null,
+    accepted: [...acceptedKeys],
+    rejected: [...rejectedKeys],
+    mstNodes: (() => {
+      const s = new Set();
+      result.mst_edges.forEach(e => { s.add(e.from); s.add(e.to); });
+      return [...s];
+    })(),
+    step: null
+  });
+}
+
+function goToStep(idx) {
+  if (!builtSteps.length) return;
+  idx = Math.max(0, Math.min(builtSteps.length - 1, idx));
+  currentStep = idx;
+
+  renderGraph(builtSteps[idx]);
+  updateStepLog(idx);
+
+  const pct = (idx / (builtSteps.length - 1)) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('stepCounter').textContent =
+    `Step ${idx + 1} / ${builtSteps.length}`;
+}
+
+function stepNext() { goToStep(currentStep + 1); }
+function stepPrev() { goToStep(currentStep - 1); }
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  const btn = document.getElementById('btnPlay');
+  if (isPlaying) {
+    btn.textContent = '⏸ Pause';
+    playStep();
+  } else {
+    btn.textContent = '▶ Play';
+    clearTimeout(playTimer);
+  }
+}
+
+function playStep() {
+  if (!isPlaying) return;
+  const speed = parseInt(document.getElementById('speedSelect').value);
+  if (currentStep < builtSteps.length - 1) {
+    stepNext();
+    playTimer = setTimeout(playStep, speed);
+  } else {
+    isPlaying = false;
+    document.getElementById('btnPlay').textContent = '▶ Play';
+  }
+}
+
+// ─────────────────────────────────────────────
+// Step Log
+// ─────────────────────────────────────────────
+function updateStepLog(upToIdx) {
+  const log = document.getElementById('stepsLog');
+  log.innerHTML = '';
+  for (let i = 0; i <= upToIdx && i < builtSteps.length; i++) {
+    const bs = builtSteps[i];
+    if (!bs.step) continue;
+    const s = bs.step;
+    const div = document.createElement('div');
+    div.className = `step-entry ${s.action}`;
+    div.style.animationDelay = `${Math.min(i * 30, 150)}ms`;
+    const u = nodeLabels[s.edge.from] || s.edge.from;
+    const v = nodeLabels[s.edge.to] || s.edge.to;
+    div.innerHTML = `
+      <span class="badge ${s.action}">${s.action.toUpperCase()}</span>
+      <div>
+        <div>${u} — ${v} &nbsp;<strong style="color:var(--text)">w=${s.edge.weight}</strong></div>
+        <div class="step-info">${s.reason}</div>
+      </div>
+    `;
+    log.appendChild(div);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+
+// ─────────────────────────────────────────────
+// Show result
+// ─────────────────────────────────────────────
+function showResult(result) {
+  document.getElementById('resultSection').style.display = 'block';
+  document.getElementById('stepsSection').style.display = 'block';
+  document.getElementById('totalWeight').textContent = result.total_weight;
+
+  const tags = document.getElementById('mstEdgeTags');
+  tags.innerHTML = '';
+  result.mst_edges.forEach(e => {
+    const u = nodeLabels[e.from] || e.from;
+    const v = nodeLabels[e.to] || e.to;
+    const tag = document.createElement('span');
+    tag.className = 'mst-tag';
+    tag.textContent = `${u}–${v}(${e.weight})`;
+    tags.appendChild(tag);
+  });
+}
+
+// ─────────────────────────────────────────────
+// Reset
+// ─────────────────────────────────────────────
+function resetVisualization() {
+  kruskalResult = null;
+  builtSteps = [];
+  currentStep = -1;
+  isPlaying = false;
+  clearTimeout(playTimer);
+  document.getElementById('btnPlay').textContent = '▶ Play';
+  document.getElementById('btnPrev').disabled = true;
+  document.getElementById('btnNext').disabled = true;
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('stepCounter').textContent = '—';
+  document.getElementById('resultSection').style.display = 'none';
+  document.getElementById('stepsSection').style.display = 'none';
+  document.getElementById('stepsLog').innerHTML = '';
+}
+
+// Recompute positions on resize
+window.addEventListener('resize', () => {
+  computeNodePositions();
+  if (currentStep >= 0 && builtSteps.length) renderGraph(builtSteps[currentStep]);
+  else renderGraph();
+});
+</script>
+</body>
+</html>
