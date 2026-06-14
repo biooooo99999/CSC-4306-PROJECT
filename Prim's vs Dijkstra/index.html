@@ -529,7 +529,7 @@
       <div class="sec-label">Graph Setup</div>
       <div class="ctrl-row">
         <label class="field-label">Nodes</label>
-        <input type="number" class="sm" id="numNodes" value="5" min="2" max="8"
+        <input type="number" class="sm" id="numNodes" value="6" min="2" max="8"
           onchange="rebuildMatrix()"/>
         <label class="field-label">Source</label>
         <input type="number" class="sm" id="srcNode" value="0" min="0" max="7"/>
@@ -722,9 +722,9 @@
 // ═══════════════════════════════════════════
 // State
 // ═══════════════════════════════════════════
-const API = 'http://localhost:5000/api';
-let numNodes = 5;
-let nodeLabels = ['A','B','C','D','E'];
+const API = '/api'; // Use relative path
+let numNodes = 6;
+let nodeLabels = ['A','B','C','D','E','G'];
 let matrix = [];
 let dijkResult = null, primResult = null, compareResult = null;
 let dijkStep = -1, primStep = -1;
@@ -740,16 +740,17 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function loadExample() {
-  document.getElementById('numNodes').value = 5;
+  document.getElementById('numNodes').value = 6;
   document.getElementById('srcNode').value = 0;
-  numNodes = 5;
-  nodeLabels = ['A','B','C','D','E'];
+  numNodes = 6;
+  nodeLabels = ['A','B','C','D','E','G'];
   matrix = [
-    [0,2,0,6,0],
-    [2,0,3,8,5],
-    [0,3,0,0,7],
-    [6,8,0,0,9],
-    [0,5,7,9,0]
+    [0, 1, 12, 0, 0, 6],
+    [1, 0, 7, 0, 0, 0],
+    [12, 7, 0, 10, 8, 3],
+    [0, 0, 10, 0, 0, 0],
+    [0, 0, 8, 0, 0, 0],
+    [6, 0, 3, 0, 0, 0]
   ];
   buildMatrixUI();
   renderBaseGraph('svg-dijk', null, null);
@@ -757,9 +758,24 @@ function loadExample() {
 }
 
 function rebuildMatrix() {
+  const oldNumNodes = numNodes;
   numNodes = parseInt(document.getElementById('numNodes').value);
   nodeLabels = Array.from({length:numNodes}, (_,i) => String.fromCharCode(65+i));
-  matrix = Array.from({length:numNodes}, () => Array(numNodes).fill(0));
+
+  const newMatrix = Array.from({length:numNodes}, () => Array(numNodes).fill(0));
+  for (let i = 0; i < Math.min(oldNumNodes, numNodes); i++) {
+    for (let j = 0; j < Math.min(oldNumNodes, numNodes); j++) {
+      newMatrix[i][j] = matrix[i][j];
+    }
+  }
+  matrix = newMatrix;
+
+  // Update max for source node input
+  document.getElementById('srcNode').max = numNodes - 1;
+  if (parseInt(document.getElementById('srcNode').value) >= numNodes) {
+    document.getElementById('srcNode').value = 0; // Reset to 0 if out of bounds
+  }
+
   buildMatrixUI();
   renderBaseGraph('svg-dijk', null, null);
   renderBaseGraph('svg-prim', null, null);
@@ -814,8 +830,8 @@ function buildMatrixUI() {
         matrix[r][c] = v;
         matrix[c][r] = v; // keep symmetric
         // update mirrored cell
-        const mirror = tbl.querySelectorAll('input');
-        mirror.forEach(inp2 => {
+        const mirrorInputs = tbl.querySelectorAll('input');
+        mirrorInputs.forEach(inp2 => {
           if (+inp2.dataset.i === c && +inp2.dataset.j === r) inp2.value = v;
         });
         renderBaseGraph('svg-dijk', null, null);
@@ -918,7 +934,7 @@ function renderBaseGraph(svgId, highlightEdges, nodeStates, distLabels) {
 // ═══════════════════════════════════════════
 // API Calls
 // ═══════════════════════════════════════════
-function payload(extra={}) {
+function getPayload(extra={}) {
   return {
     num_nodes: numNodes,
     matrix: matrix.map(r=>[...r]),
@@ -930,45 +946,63 @@ function payload(extra={}) {
 async function runDijkstra() {
   showLoading(true);
   try {
-    const r = await fetch(`${API}/dijkstra`, {
+    const res = await fetch(`${API}/dijkstra`, {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(payload())
+      body: JSON.stringify(getPayload())
     });
-    dijkResult = await r.json();
+    if (!res.ok) {
+        const err = await res.json();
+        alert(`Server Error: ${err.error}`);
+        showLoading(false);
+        return;
+    }
+    dijkResult = await res.json();
     buildDijkSteps(dijkResult);
     dijkStep = 0;
     goToStep(0,'dijk');
     showDijkResults(dijkResult);
     switchTab('dijkstra', document.querySelector('.tab-btn'));
-  } catch(e) { alert('Cannot connect to Flask backend. Run: python app.py'); }
+  } catch(e) { alert('Cannot connect to Flask backend. Is the server running?'); }
   showLoading(false);
 }
 
 async function runPrim() {
   showLoading(true);
   try {
-    const r = await fetch(`${API}/prim`, {
+    const res = await fetch(`${API}/prim`, {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(payload())
+      body: JSON.stringify(getPayload())
     });
-    primResult = await r.json();
+    if (!res.ok) {
+        const err = await res.json();
+        alert(`Server Error: ${err.error}`);
+        showLoading(false);
+        return;
+    }
+    primResult = await res.json();
     buildPrimSteps(primResult);
     primStep = 0;
     goToStep(0,'prim');
     showPrimResults(primResult);
     switchTab('prim', document.querySelectorAll('.tab-btn')[1]);
-  } catch(e) { alert('Cannot connect to Flask backend. Run: python app.py'); }
+  } catch(e) { alert('Cannot connect to Flask backend. Is the server running?'); }
   showLoading(false);
 }
 
 async function runCompare() {
   showLoading(true);
   try {
-    const r = await fetch(`${API}/compare`, {
+    const res = await fetch(`${API}/compare`, {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(payload())
+      body: JSON.stringify(getPayload())
     });
-    compareResult = await r.json();
+    if (!res.ok) {
+        const err = await res.json();
+        alert(`Server Error: ${err.error}`);
+        showLoading(false);
+        return;
+    }
+    compareResult = await res.json();
     dijkResult = compareResult.dijkstra;
     primResult = compareResult.prim;
     buildDijkSteps(dijkResult);
@@ -979,7 +1013,7 @@ async function runCompare() {
     showPrimResults(primResult);
     showCompare(compareResult);
     switchTab('compare', document.querySelectorAll('.tab-btn')[2]);
-  } catch(e) { alert('Cannot connect to Flask backend. Run: python app.py'); }
+  } catch(e) { alert('Cannot connect to Flask backend. Is the server running?'); }
   showLoading(false);
 }
 
@@ -1181,7 +1215,7 @@ function showCompare(r) {
   renderBaseGraph('svg-compare', edgeMap, {}, null);
 
   // Overlap bar
-  const total = ov.total_dijkstra_edges + ov.total_prim_edges - ov.shared_count;
+  const totalEdges = ov.total_dijkstra_edges + ov.total_prim_edges - ov.shared_count;
   const bar = document.getElementById('overlap-bar');
   bar.innerHTML = '';
   const parts = [
@@ -1226,7 +1260,7 @@ function switchTab(name, btn) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active','dijk','prim','compare'));
   document.getElementById(`tab-${name}`).classList.add('active');
   const map = {dijkstra:'dijk',prim:'prim',compare:'compare'};
-  const activeBtn = document.querySelectorAll('.tab-btn')[{dijkstra:0,prim:1,compare:2}[name]];
+  const activeBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.textContent.toLowerCase().includes(name.toLowerCase()) || (name === 'dijkstra' && b.textContent === 'DIJKSTRA'));
   if (activeBtn) { activeBtn.classList.add('active', map[name]); }
 }
 
@@ -1239,7 +1273,8 @@ function showLoading(show) {
 
 window.addEventListener('resize', () => {
   renderBaseGraph('svg-dijk', dijkStep>=0 && dijkSteps[dijkStep] ? dijkSteps[dijkStep].accepted : null,
-    dijkStep>=0 && dijkSteps[dijkStep] ? dijkSteps[dijkStep].nodeState : null);
+    dijkStep>=0 && dijkSteps[dijkStep] ? dijkSteps[dijkStep].nodeState : null,
+    dijkStep>=0 && dijkSteps[dijkStep] ? dijkSteps[dijkStep].distSnap : null);
   renderBaseGraph('svg-prim', primStep>=0 && primSteps[primStep] ? primSteps[primStep].accepted : null,
     primStep>=0 && primSteps[primStep] ? primSteps[primStep].nodeState : null);
 });

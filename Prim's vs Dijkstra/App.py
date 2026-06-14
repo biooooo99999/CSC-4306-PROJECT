@@ -144,16 +144,25 @@ class PrimGraph:
         }
 
 
-# ══════════════════════════════════════════════
+# ═══════════════════════════════════════════
 #  ROUTES
-# ══════════════════════════════════════════════
+# ═══════════════════════════════════════════
 
 def parse_request(data):
+    if not data:
+        return None, "No data provided"
     num_nodes = data.get("num_nodes", 0)
     matrix = data.get("matrix", [])
+    
     if not matrix or len(matrix) != num_nodes:
-        return None, "Invalid adjacency matrix"
-    return num_nodes, matrix
+        return None, f"Invalid matrix size. Expected {num_nodes}x{num_nodes}."
+    
+    # Ensure all values are numbers
+    try:
+        cleaned_matrix = [[float(val) for val in row] for row in matrix]
+        return num_nodes, cleaned_matrix
+    except (ValueError, TypeError):
+        return None, "Matrix contains non-numeric values."
 
 
 @app.route("/")
@@ -167,7 +176,9 @@ def run_dijkstra():
     n, matrix = parse_request(data)
     if matrix is None:
         return jsonify({"error": n}), 400
-    src = data.get("source", 0)
+    src = int(data.get("source", 0))
+    if src < 0 or src >= n:
+        return jsonify({"error": "Source node out of range"}), 400
 
     t0 = time.perf_counter()
     g = DijkstraGraph(n)
@@ -194,12 +205,11 @@ def run_prim():
 
 @app.route("/api/compare", methods=["POST"])
 def compare():
-    """Run both algorithms and return a side-by-side comparison."""
     data = request.get_json()
     n, matrix = parse_request(data)
     if matrix is None:
         return jsonify({"error": n}), 400
-    src = data.get("source", 0)
+    src = int(data.get("source", 0))
 
     # Dijkstra
     t0 = time.perf_counter()
@@ -215,7 +225,7 @@ def compare():
     p_result = pg.primMST()
     p_result["runtime_ms"] = round((time.perf_counter() - t0) * 1000, 4)
 
-    # Edge overlap: edges used by Dijkstra shortest-path tree vs MST
+    # Edge overlap analysis
     dijkstra_tree_edges = set()
     for v, path in d_result["paths"].items():
         for i in range(len(path) - 1):
@@ -260,14 +270,15 @@ def compare():
 @app.route("/api/example", methods=["GET"])
 def example():
     return jsonify({
-        "num_nodes": 5,
-        "node_labels": ["A","B","C","D","E"],
+        "num_nodes": 6,
+        "node_labels": ["A","B","C","D","E","G"],
         "matrix": [
-            [0, 2, 0, 6, 0],
-            [2, 0, 3, 8, 5],
-            [0, 3, 0, 0, 7],
-            [6, 8, 0, 0, 9],
-            [0, 5, 7, 9, 0]
+            [0, 1, 12, 0, 0, 6],
+            [1, 0, 7, 0, 0, 0],
+            [12, 7, 0, 10, 8, 3],
+            [0, 0, 10, 0, 0, 0],
+            [0, 0, 8, 0, 0, 0],
+            [6, 0, 3, 0, 0, 0]
         ]
     })
 
